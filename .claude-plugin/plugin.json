@@ -1,0 +1,12 @@
+{
+  "name": "ardoise",
+  "version": "0.1.0",
+  "description": "Adds /ardoise: per-plugin context cost and real usage, read from your local session history.",
+  "author": {
+    "name": "Rhombicdodecahedron",
+    "url": "https://github.com/Rhombicdodecahedron"
+  },
+  "homepage": "https://github.com/Rhombicdodecahedron/ardoise",
+  "repository": "https://github.com/Rhombicdodecahedron/ardoise",
+  "license": "MIT"
+}

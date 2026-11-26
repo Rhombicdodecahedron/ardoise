@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "ardoise",
+  "description": "What each Claude Code plugin costs in context, and how often it is used.",
+  "owner": {
+    "name": "Rhombicdodecahedron",
+    "url": "https://github.com/Rhombicdodecahedron"
+  },
+  "plugins": [
+    {
+      "name": "ardoise",
+      "description": "Adds /ardoise: per-plugin context cost and real usage, read from your local session history.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}
