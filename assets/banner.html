@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    width: 1360px; height: 420px; overflow: hidden; color: #f4f1e8;
+    font-family: Inter, system-ui, sans-serif;
+    background:
+      radial-gradient(520px 360px at 0% 55%, rgba(255, 217, 138, .17), transparent 70%),
+      radial-gradient(640px 420px at 100% 35%, rgba(143, 227, 207, .15), transparent 70%),
+      #0b0e11;
+  }
+  .wrap { display: flex; align-items: center; height: 100%; padding: 0 96px; gap: 56px; }
+  .left { flex: 1; }
+  .eyebrow { font-size: 15px; font-weight: 600; letter-spacing: .28em; color: #a6adb4; }
+  h1 {
+    font-size: 122px; font-weight: 800; letter-spacing: -.035em; line-height: 1.12; margin: 6px 0 4px -5px;
+    background: linear-gradient(90deg, #ffd98a, #8fe3cf); -webkit-background-clip: text; color: transparent;
+    width: max-content;
+  }
+  .tag { font-size: 25px; color: #c9cdd2; }
+  .pills { display: flex; gap: 14px; margin-top: 34px; }
+  .pill {
+    display: flex; align-items: center; gap: 11px; padding: 10px 19px; border-radius: 999px;
+    font-size: 18px; font-weight: 500; background: #12161b; border: 1px solid #232a31;
+  }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .term {
+    font-family: "JetBrains Mono", "CaskaydiaCove Nerd Font Mono", "DejaVu Sans Mono", monospace;
+    font-size: 16.5px; line-height: 1.75; white-space: pre; color: #c9cdd2;
+    background: rgba(18, 22, 27, .82); border: 1px solid #232a31; border-radius: 14px; padding: 22px 28px;
+  }
+  .dim { color: #6b737b; } .head { color: #a6adb4; }
+  .mint { color: #8fe3cf; } .yellow { color: #ffd98a; } .coral { color: #ff8b7b; }
+</style>
+<div class="wrap">
+  <div class="left">
+    <div class="eyebrow">CLAUDE CODE PLUGIN</div>
+    <h1>ardoise</h1>
+    <div class="tag">What each plugin costs you in context, and how often you use it.</div>
+    <div class="pills">
+      <div class="pill"><span class="dot" style="background:#8fe3cf"></span>Read-only</div>
+      <div class="pill"><span class="dot" style="background:#ffd98a"></span>Offline</div>
+      <div class="pill"><span class="dot" style="background:#ff8b7b"></span>/ardoise</div>
+    </div>
+  </div>
+<div class="term"><span class="dim">$</span> ardoise
+<span class="head">Source         Permanent  Uses     Verdict</span>
+memory-kit       ≈ 6.1 M    26        <span class="mint">used</span>
+terse-mode       ≈ 1.9 M     —   <span class="yellow">always on</span>
+design (MCP)    ≈ 88.3 k     0  <span class="coral">never used</span></div>
+</div>

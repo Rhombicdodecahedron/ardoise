@@ -1,0 +1,17 @@
+name: Feature request
+description: Something ardoise should measure or report
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you were trying to find out, and why the current output doesn't answer it.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How you would know it is solved
+    validations:
+      required: true

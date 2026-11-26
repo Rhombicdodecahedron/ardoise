@@ -1,0 +1,42 @@
+name: Bug report
+description: ardoise crashes, prints a wrong number, or blames the wrong source
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! One problem per issue, please.
+
+        Do not paste content from your session transcripts. Field names and entry shapes are enough.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched [existing issues](https://github.com/Rhombicdodecahedron/ardoise/issues?q=is%3Aissue) and this hasn't been reported yet.
+          required: true
+        - label: I built from the latest `main`, or I noted below that I can't update.
+          required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `ardoise --version` and `claude --version`, and your operating system.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The command you ran and what it printed. Keep the header lines; they give the period and the Claude Code versions seen.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: For a wrong number or attribution, say which source and which plugin or MCP server it should be.
+    validations:
+      required: true

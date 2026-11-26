@@ -2,6 +2,13 @@
 name = "ardoise"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+description = "What each Claude Code plugin costs in context, and how often it is used."
+license = "MIT"
+repository = "https://github.com/Rhombicdodecahedron/ardoise"
+readme = "README.md"
+keywords = ["claude-code", "plugins", "tokens", "context", "cli"]
+categories = ["command-line-utilities", "development-tools"]
 
 [dependencies]
 anyhow = "1.0.105"
