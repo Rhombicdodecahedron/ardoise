@@ -1,0 +1,70 @@
+name: Plugin binaries
+
+# Builds the binaries the Claude Code plugin ships in bin/dist, from the commit
+# that was pushed, and commits them back. Installing the plugin is then enough:
+# nothing is downloaded when it runs.
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "Cargo.toml", "Cargo.lock", ".github/workflows/binaries.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-binaries
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-latest, target: x86_64-unknown-linux-musl, name: ardoise-Linux-x86_64 }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, name: ardoise-Linux-aarch64 }
+          - { runner: macos-latest, target: aarch64-apple-darwin, name: ardoise-Darwin-arm64 }
+          - { runner: macos-latest, target: x86_64-apple-darwin, name: ardoise-Darwin-x86_64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: cargo test
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: cp target/${{ matrix.target }}/release/ardoise ${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          path: bin/dist
+          merge-multiple: true
+      - run: |
+          chmod +x bin/dist/ardoise-*
+          (cd bin/dist && sha256sum ardoise-* > SHA256SUMS)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bin/dist
+          git update-index --chmod=+x bin/dist/ardoise-*
+          if git diff --cached --quiet; then
+            echo "Binaries unchanged."
+          else
+            git commit -m "build: update plugin binaries for ${GITHUB_SHA::7}"
+            git push
+          fi

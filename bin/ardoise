@@ -1,0 +1,20 @@
+#!/bin/sh
+# Launcher shipped with the Claude Code plugin. Claude Code puts this directory
+# on the PATH of its shell, so `ardoise` resolves here. It hands over to the
+# binary built for this machine, or to one installed with cargo.
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+bundled="$here/dist/ardoise-$(uname -s)-$(uname -m)"
+if [ -x "$bundled" ]; then
+  exec "$bundled" "$@"
+fi
+
+for installed in "${CARGO_HOME:-$HOME/.cargo}/bin/ardoise" "$HOME/.local/bin/ardoise"; do
+  if [ -x "$installed" ]; then
+    exec "$installed" "$@"
+  fi
+done
+
+echo "ardoise: no binary for $(uname -s) $(uname -m) in this plugin." >&2
+echo "Install it with: cargo install --git https://github.com/Rhombicdodecahedron/ardoise" >&2
+exit 127

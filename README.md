@@ -52,17 +52,6 @@ measured, so it is never called unused.
 
 ## Install
 
-Two parts: the program, and the plugin that adds the slash command.
-
-**The program**, with a [Rust toolchain](https://rustup.rs):
-
-```
-cargo install --git https://github.com/Rhombicdodecahedron/ardoise
-```
-
-Check that `ardoise --version` answers; if not, add `~/.cargo/bin` to your
-`PATH`.
-
 **Claude Code**, as two separate prompts:
 
 ```
@@ -79,11 +68,25 @@ On Claude Code 2.1.275 or later, one prompt is enough:
 /plugin install ardoise --marketplace Rhombicdodecahedron/ardoise
 ```
 
+That is all: the plugin ships the program, built for Linux and macOS (x86-64
+and ARM) by this repository's CI from the same commit. Nothing is downloaded
+when it runs.
+
 The plugin is one command and nothing else: no hooks, no MCP server, and its
 description stays out of the context until you type it. Its own line in
 `ardoise` should read close to zero.
 
-To remove it: `/plugin remove ardoise`, then `cargo uninstall ardoise`.
+To remove it: `/plugin remove ardoise`.
+
+**In a terminal**, outside Claude Code, or on another platform, with a
+[Rust toolchain](https://rustup.rs):
+
+```
+cargo install --git https://github.com/Rhombicdodecahedron/ardoise
+```
+
+Check that `ardoise --version` answers; if not, add `~/.cargo/bin` to your
+`PATH`.
 
 ## Use it
 
@@ -168,6 +171,7 @@ src/domain/      ledger maths: events in, rows out, no I/O
 src/ports.rs     the three traits the domain is fed and read through
 src/adapters/    transcript reader, plugin catalogue, table and JSON output
 skills/ardoise/  the slash command of the Claude Code plugin
+bin/             launcher and the binaries the plugin ships (built by CI)
 ```
 
 [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) hold the constraints the

@@ -21,9 +21,5 @@ Then:
    is (plugin or MCP server). Do not disable, uninstall or edit anything.
 3. If no source has one of those verdicts, say so in one line.
 
-If the command is not found, do not try anything else. Tell the user the plugin
-only adds this command and the program is installed separately with:
-
-```
-cargo install --git https://github.com/Rhombicdodecahedron/ardoise
-```
+If the command fails because no binary exists for this machine, do not try
+anything else: show its message, which says how to install one.

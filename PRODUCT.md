@@ -61,6 +61,9 @@ Hard constraints future work must preserve:
 
 Other facts:
 
+- Installing the plugin is the whole installation. It ships binaries for Linux
+  and macOS, built by CI from the commit they sit next to, and a launcher that
+  picks the right one. Nothing is fetched at run time.
 - Ports and adapters: the domain computes a ledger from events and does no I/O.
   Transcript reading, plugin discovery and output are adapters.
 - Only the main conversation of a session is counted, not sub-agents.

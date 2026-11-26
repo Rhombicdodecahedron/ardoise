@@ -1,6 +1,6 @@
 {
   "name": "ardoise",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Adds /ardoise: per-plugin context cost and real usage, read from your local session history.",
   "author": {
     "name": "Rhombicdodecahedron",
