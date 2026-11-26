@@ -11,7 +11,7 @@ fn group_thousands(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(' ');
         }
         out.push(digit);
@@ -57,7 +57,7 @@ fn write_table(out: &mut dyn Write, indent: &str, rows: &[Vec<String>]) -> anyho
 fn display_name(row: &SourceRow, catalog: &dyn PluginCatalog) -> String {
     let name = source_name(&row.source);
     match installed(&row.source, catalog) {
-        Some(false) => format!("{name} (not installed)"),
+        Some(false) => format!("{name} (not installed locally)"),
         _ => name,
     }
 }
@@ -278,8 +278,8 @@ pub(crate) mod tests {
             row(SourceId::Plugin("gone".into()), 5, 1, Verdict::Used),
         ]);
         let text = summary(&l, &meta());
-        assert!(text.contains("gone (not installed)"));
-        assert!(!text.contains("alpha (not installed)"));
+        assert!(text.contains("gone (not installed locally)"));
+        assert!(!text.contains("alpha (not installed"));
     }
 
     #[test]

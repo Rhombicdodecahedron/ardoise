@@ -24,6 +24,11 @@ impl<'a> JsonlSessionSource<'a> {
         Self { projects_dir, catalog }
     }
 
+    /// Whether there is any session history to read at all.
+    pub fn has_session_files(&self) -> bool {
+        !self.session_files().is_empty()
+    }
+
     /// Main-conversation files only: exactly `<projects>/<project>/<file>.jsonl`, sorted.
     fn session_files(&self) -> Vec<PathBuf> {
         let mut files = Vec::new();
@@ -80,10 +85,10 @@ impl SessionSource for JsonlSessionSource<'_> {
 
         for path in self.session_files() {
             // A file untouched since before the period cannot hold a session started within it.
-            if let (Some(since), Some(modified)) = (period.since_unix, modified_unix(&path)) {
-                if modified < since {
-                    continue;
-                }
+            if let (Some(since), Some(modified)) = (period.since_unix, modified_unix(&path))
+                && modified < since
+            {
+                continue;
             }
             let Ok(bytes) = fs::read(&path) else { continue };
             let file_session =
@@ -103,15 +108,15 @@ impl SessionSource for JsonlSessionSource<'_> {
                 if entry.get("isSidechain").and_then(Value::as_bool) == Some(true) {
                     continue;
                 }
-                if let Some(uuid) = entry.get("uuid").and_then(Value::as_str) {
-                    if !seen_entries.insert(uuid.to_string()) {
-                        continue;
-                    }
+                if let Some(uuid) = entry.get("uuid").and_then(Value::as_str)
+                    && !seen_entries.insert(uuid.to_string())
+                {
+                    continue;
                 }
-                if let Some(version) = entry.get("version").and_then(Value::as_str) {
-                    if !stats.versions.contains(version) {
-                        stats.versions.insert(version.to_string());
-                    }
+                if let Some(version) = entry.get("version").and_then(Value::as_str)
+                    && !stats.versions.contains(version)
+                {
+                    stats.versions.insert(version.to_string());
                 }
                 let id = entry.get("sessionId").and_then(Value::as_str).unwrap_or(&file_session);
                 let builder = builders
@@ -310,7 +315,7 @@ mod tests {
         }))]);
         assert_eq!(got, vec![
             set(plugin("alpha"), ElementKind::McpInstructions, "plugin:alpha:srv", "## alpha block"),
-            set(SourceId::McpServer("claude.ai Figma".into()), ElementKind::McpInstructions, "claude.ai Figma", "## figma block"),
+            set(SourceId::McpServer("claude_ai_Figma".into()), ElementKind::McpInstructions, "claude.ai Figma", "## figma block"),
             removed(ElementKind::McpInstructions, "old"),
         ]);
     }
@@ -483,7 +488,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let a = assistant(1, "m1", json!([]));
         let b = assistant(2, "m2", json!([]));
-        write(&dir, "proj/a.jsonl", &[a.clone()]);
+        write(&dir, "proj/a.jsonl", std::slice::from_ref(&a));
         write(&dir, "proj/b.jsonl", &[a, b]);
         let sessions = read(&dir);
         assert_eq!(sessions.len(), 1);

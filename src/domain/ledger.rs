@@ -262,7 +262,7 @@ mod tests {
     #[test]
     fn compaction_seen_is_reported() {
         let plain = session(requests(1));
-        assert!(!build_ledger(&[plain.clone()]).compaction_seen);
+        assert!(!build_ledger(std::slice::from_ref(&plain)).compaction_seen);
         let compacted = session(vec![Event::Request, Event::Compaction, Event::Request]);
         assert!(build_ledger(&[plain, compacted]).compaction_seen);
     }

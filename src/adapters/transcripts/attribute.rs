@@ -37,7 +37,12 @@ pub fn source_for_tool(name: &str, catalog: &dyn PluginCatalog) -> Option<Source
 pub fn source_for_mcp_server(name: &str) -> SourceId {
     match name.strip_prefix("plugin:").and_then(|rest| rest.split(':').next()) {
         Some(plugin) => SourceId::Plugin(plugin.to_string()),
-        None => SourceId::McpServer(name.to_string()),
+        None => {
+            // Tool names spell the server with `_` for anything else than letters,
+            // digits, `_` and `-`; do the same so both land on one source.
+            let keep = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+            SourceId::McpServer(name.chars().map(|c| if keep(c) { c } else { '_' }).collect())
+        }
     }
 }
 
@@ -149,9 +154,10 @@ pub(crate) mod tests {
     #[test]
     fn mcp_server_names() {
         assert_eq!(source_for_mcp_server("plugin:claude-mem:mcp-search"), plugin("claude-mem"));
+        // Same identity as the server part of its tool names (`mcp__claude_ai_Figma__…`).
         assert_eq!(
             source_for_mcp_server("claude.ai Figma"),
-            SourceId::McpServer("claude.ai Figma".into())
+            SourceId::McpServer("claude_ai_Figma".into())
         );
     }
 

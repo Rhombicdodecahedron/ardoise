@@ -97,6 +97,17 @@ impl FsPluginCatalog {
             plugins.push(Plugin { name, install_path: install_path.unwrap_or_default(), hooks });
         }
 
+        // Plugins synced from the account: `plugins/synced/<account>/<plugin>/`.
+        let synced = claude_home.join("plugins").join("synced");
+        for account in fs::read_dir(synced).into_iter().flatten().flatten() {
+            for plugin in fs::read_dir(account.path()).into_iter().flatten().flatten() {
+                let name = plugin.file_name().to_string_lossy().into_owned();
+                if plugin.path().is_dir() && !plugins.iter().any(|p: &Plugin| p.name == name) {
+                    plugins.push(Plugin { name, install_path: plugin.path(), hooks: Vec::new() });
+                }
+            }
+        }
+
         let personal_hook_events = read_json(&claude_home.join("settings.json"))
             .and_then(|settings| settings.get("hooks").map(|h| hook_decls(h, None)))
             .unwrap_or_default()
@@ -244,6 +255,16 @@ mod tests {
         assert!(c.is_installed("alpha"));
         assert!(c.is_installed("gamma"));
         assert!(!c.is_installed("delta"));
+    }
+
+    #[test]
+    fn plugins_synced_from_the_account_count_as_installed() {
+        let home = claude_home();
+        fs::create_dir_all(home.path().join("plugins/synced/acct-1/delta/skills")).unwrap();
+        fs::write(home.path().join("plugins/synced/acct-1/manifest.json"), "{}").unwrap();
+        let c = catalog(&home);
+        assert!(c.is_installed("delta"));
+        assert!(!c.is_installed("manifest.json"));
     }
 
     #[test]
