@@ -24,8 +24,14 @@ pub fn source_for_tool(name: &str, catalog: &dyn PluginCatalog) -> Option<Source
         // so prefer the longest prefix that is an installed plugin.
         let scope = rest.split("__").next().unwrap_or(rest);
         let cuts: Vec<usize> = scope.match_indices('_').map(|(i, _)| i).collect();
-        let installed = cuts.iter().rev().map(|&i| &scope[..i]).find(|p| catalog.is_installed(p));
-        let plugin = installed.or_else(|| cuts.first().map(|&i| &scope[..i])).unwrap_or(scope);
+        let installed = cuts
+            .iter()
+            .rev()
+            .map(|&i| &scope[..i])
+            .find(|p| catalog.is_installed(p));
+        let plugin = installed
+            .or_else(|| cuts.first().map(|&i| &scope[..i]))
+            .unwrap_or(scope);
         return Some(SourceId::Plugin(plugin.to_string()));
     }
     let rest = name.strip_prefix(MCP_TOOL_PREFIX)?;
@@ -35,13 +41,20 @@ pub fn source_for_tool(name: &str, catalog: &dyn PluginCatalog) -> Option<Source
 
 /// Server names as listed in MCP instructions: `plugin:<plugin>:<server>` or a plain name.
 pub fn source_for_mcp_server(name: &str) -> SourceId {
-    match name.strip_prefix("plugin:").and_then(|rest| rest.split(':').next()) {
+    match name
+        .strip_prefix("plugin:")
+        .and_then(|rest| rest.split(':').next())
+    {
         Some(plugin) => SourceId::Plugin(plugin.to_string()),
         None => {
             // Tool names spell the server with `_` for anything else than letters,
             // digits, `_` and `-`; do the same so both land on one source.
             let keep = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
-            SourceId::McpServer(name.chars().map(|c| if keep(c) { c } else { '_' }).collect())
+            SourceId::McpServer(
+                name.chars()
+                    .map(|c| if keep(c) { c } else { '_' })
+                    .collect(),
+            )
         }
     }
 }
@@ -62,10 +75,12 @@ pub fn source_for_agent(
     }
 }
 
-pub fn source_for_hook_command(command: &str, catalog: &dyn PluginCatalog) -> SourceId {
+/// A command that is neither a plugin's nor declared in the user's settings stays unattributed.
+pub fn source_for_hook_command(command: &str, cwd: &Path, catalog: &dyn PluginCatalog) -> SourceId {
     match catalog.plugin_for_hook_command(command) {
         Some(plugin) => SourceId::Plugin(plugin),
-        None => SourceId::PersonalHooks,
+        None if catalog.is_personal_hook_command(command, cwd) => SourceId::PersonalHooks,
+        None => SourceId::UnattributedHooks,
     }
 }
 
@@ -79,6 +94,7 @@ pub(crate) mod tests {
         pub installed: Vec<&'static str>,
         pub hook_commands: Vec<(&'static str, &'static str)>,
         pub hook_texts: Vec<(&'static str, &'static str)>,
+        pub personal_hook_commands: Vec<&'static str>,
     }
 
     impl PluginCatalog for FakeCatalog {
@@ -86,10 +102,19 @@ pub(crate) mod tests {
             self.installed.contains(&plugin)
         }
         fn plugin_for_hook_command(&self, command: &str) -> Option<String> {
-            self.hook_commands.iter().find(|(c, _)| *c == command).map(|(_, p)| p.to_string())
+            self.hook_commands
+                .iter()
+                .find(|(c, _)| *c == command)
+                .map(|(_, p)| p.to_string())
         }
-        fn plugin_for_hook_text(&self, _event: &str, text: &str) -> Option<String> {
-            self.hook_texts.iter().find(|(t, _)| text.starts_with(t)).map(|(_, p)| p.to_string())
+        fn is_personal_hook_command(&self, command: &str, _cwd: &Path) -> bool {
+            self.personal_hook_commands.contains(&command)
+        }
+        fn plugin_for_hook_text(&self, _event: &str, text: &str, _cwd: &Path) -> Option<String> {
+            self.hook_texts
+                .iter()
+                .find(|(t, _)| text.starts_with(t))
+                .map(|(_, p)| p.to_string())
         }
         fn is_personal_skill(&self, name: &str, _cwd: &Path) -> bool {
             name == "mine"
@@ -100,7 +125,10 @@ pub(crate) mod tests {
     }
 
     fn catalog() -> FakeCatalog {
-        FakeCatalog { installed: vec!["alpha", "claude-mem", "my_plugin"], ..Default::default() }
+        FakeCatalog {
+            installed: vec!["alpha", "claude-mem", "my_plugin"],
+            ..Default::default()
+        }
     }
 
     fn plugin(name: &str) -> SourceId {
@@ -109,17 +137,26 @@ pub(crate) mod tests {
 
     #[test]
     fn prefixed_skill_belongs_to_plugin() {
-        assert_eq!(source_for_skill("alpha:one", Path::new("/w"), &catalog()), plugin("alpha"));
+        assert_eq!(
+            source_for_skill("alpha:one", Path::new("/w"), &catalog()),
+            plugin("alpha")
+        );
     }
 
     #[test]
     fn unprefixed_skill_is_personal_when_catalog_knows_it() {
-        assert_eq!(source_for_skill("mine", Path::new("/w"), &catalog()), SourceId::PersonalSkills);
+        assert_eq!(
+            source_for_skill("mine", Path::new("/w"), &catalog()),
+            SourceId::PersonalSkills
+        );
     }
 
     #[test]
     fn unprefixed_unknown_skill_is_builtin() {
-        assert_eq!(source_for_skill("dataviz", Path::new("/w"), &catalog()), SourceId::BuiltIn);
+        assert_eq!(
+            source_for_skill("dataviz", Path::new("/w"), &catalog()),
+            SourceId::BuiltIn
+        );
     }
 
     #[test]
@@ -153,7 +190,10 @@ pub(crate) mod tests {
 
     #[test]
     fn mcp_server_names() {
-        assert_eq!(source_for_mcp_server("plugin:claude-mem:mcp-search"), plugin("claude-mem"));
+        assert_eq!(
+            source_for_mcp_server("plugin:claude-mem:mcp-search"),
+            plugin("claude-mem")
+        );
         // Same identity as the server part of its tool names (`mcp__claude_ai_Figma__…`).
         assert_eq!(
             source_for_mcp_server("claude.ai Figma"),
@@ -166,16 +206,40 @@ pub(crate) mod tests {
         let builtin = vec!["Explore".to_string()];
         let cwd = Path::new("/w");
         let c = catalog();
-        assert_eq!(source_for_agent("alpha:reviewer", &builtin, cwd, &c), plugin("alpha"));
-        assert_eq!(source_for_agent("Explore", &builtin, cwd, &c), SourceId::BuiltIn);
-        assert_eq!(source_for_agent("helper", &builtin, cwd, &c), SourceId::PersonalAgents);
-        assert_eq!(source_for_agent("unknown", &builtin, cwd, &c), SourceId::BuiltIn);
+        assert_eq!(
+            source_for_agent("alpha:reviewer", &builtin, cwd, &c),
+            plugin("alpha")
+        );
+        assert_eq!(
+            source_for_agent("Explore", &builtin, cwd, &c),
+            SourceId::BuiltIn
+        );
+        assert_eq!(
+            source_for_agent("helper", &builtin, cwd, &c),
+            SourceId::PersonalAgents
+        );
+        assert_eq!(
+            source_for_agent("unknown", &builtin, cwd, &c),
+            SourceId::BuiltIn
+        );
     }
 
     #[test]
     fn hook_commands() {
-        let c = FakeCatalog { hook_commands: vec![("run.sh", "alpha")], ..Default::default() };
-        assert_eq!(source_for_hook_command("run.sh", &c), plugin("alpha"));
-        assert_eq!(source_for_hook_command("mine.sh", &c), SourceId::PersonalHooks);
+        let c = FakeCatalog {
+            hook_commands: vec![("run.sh", "alpha")],
+            personal_hook_commands: vec!["mine.sh"],
+            ..Default::default()
+        };
+        let cwd = Path::new("/w");
+        assert_eq!(source_for_hook_command("run.sh", cwd, &c), plugin("alpha"));
+        assert_eq!(
+            source_for_hook_command("mine.sh", cwd, &c),
+            SourceId::PersonalHooks
+        );
+        assert_eq!(
+            source_for_hook_command("who.sh", cwd, &c),
+            SourceId::UnattributedHooks
+        );
     }
 }

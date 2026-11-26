@@ -38,6 +38,7 @@ fn source_json(row: &SourceRow, catalog: &dyn PluginCatalog) -> Value {
         "uses": row.uses,
         "sessions_present": row.sessions_present,
         "hook_injections": row.hook_injections,
+        "hook_runs": row.hook_runs,
         "verdict": verdict_label(row.verdict).replace(' ', "_"),
         "by_component": by_component,
         "items": items,
@@ -58,8 +59,10 @@ impl Reporter for JsonReporter {
         catalog: &dyn PluginCatalog,
         out: &mut dyn Write,
     ) -> anyhow::Result<()> {
-        let sources: Vec<Value> =
-            visible_rows(ledger, meta).into_iter().map(|row| source_json(row, catalog)).collect();
+        let sources: Vec<Value> = visible_rows(ledger, meta)
+            .into_iter()
+            .map(|row| source_json(row, catalog))
+            .collect();
         let report = json!({
             "period": meta.period_label,
             "sessions": ledger.sessions,
@@ -94,7 +97,10 @@ mod tests {
     use crate::domain::model::{Component, SourceId};
 
     fn catalog() -> FakeCatalog {
-        FakeCatalog { installed: vec!["alpha"], ..Default::default() }
+        FakeCatalog {
+            installed: vec!["alpha"],
+            ..Default::default()
+        }
     }
 
     fn sample() -> SourceRow {
@@ -113,7 +119,9 @@ mod tests {
     fn summary_is_valid_json_with_raw_numbers() {
         let l = ledger(vec![sample(), row(SourceId::BuiltIn, 9, 1, Verdict::Used)]);
         let mut out = Vec::new();
-        JsonReporter.summary(&l, &meta(), &catalog(), &mut out).unwrap();
+        JsonReporter
+            .summary(&l, &meta(), &catalog(), &mut out)
+            .unwrap();
         let v: Value = serde_json::from_slice(&out).unwrap();
 
         assert_eq!(v["period"], "last 30 days");
@@ -141,7 +149,9 @@ mod tests {
         let r = sample();
         let l = ledger(vec![r.clone()]);
         let mut out = Vec::new();
-        JsonReporter.detail(&l, &r, &meta(), &catalog(), &mut out).unwrap();
+        JsonReporter
+            .detail(&l, &r, &meta(), &catalog(), &mut out)
+            .unwrap();
         let v: Value = serde_json::from_slice(&out).unwrap();
         assert_eq!(v["name"], "alpha");
         assert_eq!(v["sessions_present"], 3);

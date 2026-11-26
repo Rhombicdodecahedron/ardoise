@@ -49,8 +49,10 @@ list of skills and tools with the never-used ones first.
 
 - Token counts are estimates (characters ÷ 4), marked `≈`.
 - Only the main conversation of each session is counted, not sub-agents.
-- Skills run by typing a slash command are not counted as uses, only those the
-  model invokes.
+- A skill typed as a slash command counts as a use, but the text it loads is not
+  added to On use.
+- A screenshot or other image returned by a tool is counted as a flat ≈ 1 500
+  tokens.
 - The transcript format is undocumented and may change; see
   `docs/transcript-format.md` for what was observed. Unknown or unreadable lines
   are skipped and reported.

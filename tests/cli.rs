@@ -26,7 +26,10 @@ fn timestamp(unix: u64) -> String {
 }
 
 fn now() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
 }
 
 fn session_lines(session: &str, started: u64) -> String {
@@ -67,8 +70,16 @@ fn claude_home() -> TempDir {
     .unwrap();
     let projects = root.join("projects/proj");
     fs::create_dir_all(&projects).unwrap();
-    fs::write(projects.join("recent.jsonl"), session_lines("recent", now() - 3_600)).unwrap();
-    fs::write(projects.join("old.jsonl"), session_lines("old", now() - 60 * 86_400)).unwrap();
+    fs::write(
+        projects.join("recent.jsonl"),
+        session_lines("recent", now() - 3_600),
+    )
+    .unwrap();
+    fs::write(
+        projects.join("old.jsonl"),
+        session_lines("old", now() - 60 * 86_400),
+    )
+    .unwrap();
     home
 }
 
@@ -87,10 +98,19 @@ fn stdout(cmd: &mut Command) -> String {
 fn summary_runs_on_fixtures() {
     let home = claude_home();
     let text = stdout(&mut ardoise(home.path()));
-    assert!(text.contains("Period: last 30 days · 1 sessions · 2 requests"), "{text}");
-    let alpha = text.lines().find(|l| l.starts_with("alpha")).expect("alpha row");
+    assert!(
+        text.contains("Period: last 30 days · 1 sessions · 2 requests"),
+        "{text}"
+    );
+    let alpha = text
+        .lines()
+        .find(|l| l.starts_with("alpha"))
+        .expect("alpha row");
     assert!(alpha.ends_with("used"), "{alpha}");
-    let figma = text.lines().find(|l| l.starts_with("figma (MCP)")).expect("figma row");
+    let figma = text
+        .lines()
+        .find(|l| l.starts_with("figma (MCP)"))
+        .expect("figma row");
     assert!(figma.ends_with("never used"), "{figma}");
 }
 
@@ -98,7 +118,10 @@ fn summary_runs_on_fixtures() {
 fn since_all_includes_older_sessions() {
     let home = claude_home();
     let text = stdout(ardoise(home.path()).args(["--since", "all"]));
-    assert!(text.contains("Period: all time · 2 sessions · 4 requests"), "{text}");
+    assert!(
+        text.contains("Period: all time · 2 sessions · 4 requests"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -113,7 +136,21 @@ fn project_filter_excludes_other_projects() {
     let home = claude_home();
     let text = stdout(ardoise(home.path()).args(["--project", "/elsewhere"]));
     assert!(text.contains("0 sessions"), "{text}");
-    assert!(text.contains("No plugin or MCP context found in this period."), "{text}");
+    assert!(
+        text.contains("No plugin or MCP context found in this period."),
+        "{text}"
+    );
+}
+
+#[test]
+fn relative_project_path_is_resolved_against_the_current_directory() {
+    let home = claude_home();
+    let text = stdout(
+        ardoise(home.path())
+            .current_dir("/")
+            .args(["--project", "work"]),
+    );
+    assert!(text.contains("1 sessions"), "{text}");
 }
 
 #[test]
@@ -121,7 +158,10 @@ fn detail_for_known_source_ignores_case() {
     let home = claude_home();
     let text = stdout(ardoise(home.path()).arg("ALPHA"));
     assert!(text.contains("By component:"), "{text}");
-    assert!(text.find("alpha:two").unwrap() < text.find("alpha:one").unwrap(), "never used first");
+    assert!(
+        text.find("alpha:two").unwrap() < text.find("alpha:one").unwrap(),
+        "never used first"
+    );
 }
 
 #[test]
@@ -129,8 +169,14 @@ fn unknown_source_exits_2_and_lists_sources() {
     let home = claude_home();
     let assert = ardoise(home.path()).arg("nope").assert().code(2);
     let stderr = String::from_utf8(assert.get_output().stderr.clone()).unwrap();
-    assert!(stderr.contains("Unknown source \"nope\". Known sources: "), "{stderr}");
-    assert!(stderr.contains("alpha") && stderr.contains("figma (MCP)"), "{stderr}");
+    assert!(
+        stderr.contains("Unknown source \"nope\". Known sources: "),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("alpha") && stderr.contains("figma (MCP)"),
+        "{stderr}"
+    );
 }
 
 #[test]
@@ -152,7 +198,11 @@ fn json_flag_outputs_json() {
 #[test]
 fn invalid_since_is_rejected() {
     let home = claude_home();
-    ardoise(home.path()).args(["--since", "soon"]).assert().failure().code(2);
+    ardoise(home.path())
+        .args(["--since", "soon"])
+        .assert()
+        .failure()
+        .code(2);
 }
 
 #[test]

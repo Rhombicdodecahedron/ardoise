@@ -64,6 +64,9 @@ lines (one per content block). `message.content[]` holds `tool_use` blocks
 - Skill body: an entry with `isMeta: true` and `sourceToolUseID` equal to the
   `Skill` tool call id; `message.content` holds the skill text.
 
+- Typed slash command: `message.content` is a string containing
+  `<command-name>/name</command-name>` (seen for a built-in command only).
+
 ## Compaction
 
 `type: "system"`, `subtype: "compact_boundary"`, with `compactMetadata`.

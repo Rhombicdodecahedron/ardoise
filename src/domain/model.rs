@@ -61,14 +61,33 @@ pub struct ElementKey {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     /// Keyed element: replaces any live element with the same key.
-    ElementSet { source: SourceId, key: ElementKey, tokens: u64 },
+    ElementSet {
+        source: SourceId,
+        key: ElementKey,
+        tokens: u64,
+    },
     /// Unkeyed element (hook text, skill body, tool result): accumulates.
-    ElementAdded { source: SourceId, kind: ElementKind, item: Option<String>, tokens: u64 },
-    ElementRemoved { key: ElementKey },
+    ElementAdded {
+        source: SourceId,
+        kind: ElementKind,
+        item: Option<String>,
+        tokens: u64,
+    },
+    ElementRemoved {
+        key: ElementKey,
+    },
+    /// A hook of the source ran, whether or not it injected text.
+    HookRan {
+        source: SourceId,
+    },
     /// One model response, already de-duplicated.
     Request,
     /// A skill, tool or agent of the source was invoked.
-    Use { source: SourceId, component: Component, item: String },
+    Use {
+        source: SourceId,
+        component: Component,
+        item: String,
+    },
     Compaction,
 }
 

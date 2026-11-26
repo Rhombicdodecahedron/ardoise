@@ -25,7 +25,9 @@ pub trait PluginCatalog {
     /// Plugin owning a hook, given the `command` label recorded in the transcript.
     fn plugin_for_hook_command(&self, command: &str) -> Option<String>;
     /// Plugin that most likely injected `text` on `event`, when no command was recorded.
-    fn plugin_for_hook_text(&self, event: &str, text: &str) -> Option<String>;
+    fn plugin_for_hook_text(&self, event: &str, text: &str, session_cwd: &Path) -> Option<String>;
+    /// Whether the user's own or the project's settings declare this hook command.
+    fn is_personal_hook_command(&self, command: &str, session_cwd: &Path) -> bool;
     fn is_personal_skill(&self, name: &str, session_cwd: &Path) -> bool;
     fn is_personal_agent(&self, name: &str, session_cwd: &Path) -> bool;
 }

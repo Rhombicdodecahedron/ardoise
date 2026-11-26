@@ -79,7 +79,10 @@ mod tests {
 
     #[test]
     fn since_to_unix_and_label() {
-        assert_eq!(Since::Days(2).since_unix(1_000_000), Some(1_000_000 - 172_800));
+        assert_eq!(
+            Since::Days(2).since_unix(1_000_000),
+            Some(1_000_000 - 172_800)
+        );
         assert_eq!(Since::All.since_unix(1_000_000), None);
         assert_eq!(Since::Days(7).label(), "last 7 days");
         assert_eq!(Since::All.label(), "all time");

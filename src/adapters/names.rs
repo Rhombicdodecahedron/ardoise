@@ -57,7 +57,11 @@ pub fn component_label(component: Component) -> &'static str {
 
 /// Rows shown to the user: built-in context is hidden unless asked for.
 pub fn visible_rows<'a>(ledger: &'a Ledger, meta: &ReportMeta) -> Vec<&'a SourceRow> {
-    ledger.rows.iter().filter(|r| meta.include_builtin || r.source != SourceId::BuiltIn).collect()
+    ledger
+        .rows
+        .iter()
+        .filter(|r| meta.include_builtin || r.source != SourceId::BuiltIn)
+        .collect()
 }
 
 #[cfg(test)]
@@ -67,11 +71,17 @@ mod tests {
     #[test]
     fn source_names() {
         assert_eq!(source_name(&SourceId::Plugin("alpha".into())), "alpha");
-        assert_eq!(source_name(&SourceId::McpServer("figma".into())), "figma (MCP)");
+        assert_eq!(
+            source_name(&SourceId::McpServer("figma".into())),
+            "figma (MCP)"
+        );
         assert_eq!(source_name(&SourceId::PersonalSkills), "personal skills");
         assert_eq!(source_name(&SourceId::PersonalAgents), "personal agents");
         assert_eq!(source_name(&SourceId::PersonalHooks), "personal hooks");
-        assert_eq!(source_name(&SourceId::UnattributedHooks), "unattributed hooks");
+        assert_eq!(
+            source_name(&SourceId::UnattributedHooks),
+            "unattributed hooks"
+        );
         assert_eq!(source_name(&SourceId::BuiltIn), "Claude Code (built-in)");
     }
 

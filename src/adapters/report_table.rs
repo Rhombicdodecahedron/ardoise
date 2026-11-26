@@ -33,7 +33,11 @@ fn format_tokens(tokens: u64) -> String {
 fn write_table(out: &mut dyn Write, indent: &str, rows: &[Vec<String>]) -> anyhow::Result<()> {
     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
     let width = |c: usize| {
-        rows.iter().filter_map(|r| r.get(c)).map(|cell| cell.chars().count()).max().unwrap_or(0)
+        rows.iter()
+            .filter_map(|r| r.get(c))
+            .map(|cell| cell.chars().count())
+            .max()
+            .unwrap_or(0)
     };
     let widths: Vec<usize> = (0..columns).map(width).collect();
     for row in rows {
@@ -70,7 +74,10 @@ fn write_header(out: &mut dyn Write, ledger: &Ledger, meta: &ReportMeta) -> anyh
         group_thousands(ledger.sessions),
         group_thousands(ledger.requests)
     )?;
-    writeln!(out, "Main conversation only. Token counts are estimates (≈).")?;
+    writeln!(
+        out,
+        "Main conversation only. Token counts are estimates (≈)."
+    )?;
     if ledger.partial_sessions > 0 {
         writeln!(
             out,
@@ -92,7 +99,14 @@ fn write_header(out: &mut dyn Write, ledger: &Ledger, meta: &ReportMeta) -> anyh
     Ok(())
 }
 
-const COLUMNS: [&str; 6] = ["Source", "Footprint", "Permanent", "On use", "Uses", "Verdict"];
+const COLUMNS: [&str; 6] = [
+    "Source",
+    "Footprint",
+    "Permanent",
+    "On use",
+    "Uses",
+    "Verdict",
+];
 
 fn source_cells(row: &SourceRow, catalog: &dyn PluginCatalog) -> Vec<String> {
     let uses = if row.verdict == Verdict::AlwaysOn && row.uses == 0 {
@@ -186,10 +200,10 @@ impl Reporter for TableReporter {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::domain::model::SourceId;
     use crate::adapters::transcripts::attribute::tests::FakeCatalog;
     use crate::domain::ledger::ItemRow;
     use crate::domain::model::Component;
+    use crate::domain::model::SourceId;
     use std::collections::BTreeMap;
 
     pub(crate) fn row(source: SourceId, permanent: u64, uses: u64, verdict: Verdict) -> SourceRow {
@@ -201,6 +215,7 @@ pub(crate) mod tests {
             uses,
             sessions_present: 3,
             hook_injections: 0,
+            hook_runs: 0,
             verdict,
             by_component: BTreeMap::new(),
             items: Vec::new(),
@@ -208,20 +223,34 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn ledger(rows: Vec<SourceRow>) -> Ledger {
-        Ledger { sessions: 142, requests: 3910, partial_sessions: 0, compaction_seen: true, rows }
+        Ledger {
+            sessions: 142,
+            requests: 3910,
+            partial_sessions: 0,
+            compaction_seen: true,
+            rows,
+        }
     }
 
     pub(crate) fn meta() -> ReportMeta {
-        ReportMeta { period_label: "last 30 days".into(), ..Default::default() }
+        ReportMeta {
+            period_label: "last 30 days".into(),
+            ..Default::default()
+        }
     }
 
     fn catalog() -> FakeCatalog {
-        FakeCatalog { installed: vec!["alpha"], ..Default::default() }
+        FakeCatalog {
+            installed: vec!["alpha"],
+            ..Default::default()
+        }
     }
 
     fn summary(ledger: &Ledger, meta: &ReportMeta) -> String {
         let mut out = Vec::new();
-        TableReporter.summary(ledger, meta, &catalog(), &mut out).unwrap();
+        TableReporter
+            .summary(ledger, meta, &catalog(), &mut out)
+            .unwrap();
         String::from_utf8(out).unwrap()
     }
 
@@ -233,12 +262,26 @@ pub(crate) mod tests {
     fn header_lines_exact() {
         let text = summary(&ledger(vec![alpha(10, 1, Verdict::Used)]), &meta());
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines[0], "Period: last 30 days · 142 sessions · 3 910 requests");
-        assert_eq!(lines[1], "Main conversation only. Token counts are estimates (≈).");
+        assert_eq!(
+            lines[0],
+            "Period: last 30 days · 142 sessions · 3 910 requests"
+        );
+        assert_eq!(
+            lines[1],
+            "Main conversation only. Token counts are estimates (≈)."
+        );
         assert_eq!(lines[2], "");
         assert_eq!(
             lines[3].split_whitespace().collect::<Vec<_>>(),
-            vec!["Source", "Footprint", "Permanent", "On", "use", "Uses", "Verdict"]
+            vec![
+                "Source",
+                "Footprint",
+                "Permanent",
+                "On",
+                "use",
+                "Uses",
+                "Verdict"
+            ]
         );
     }
 
@@ -265,9 +308,15 @@ pub(crate) mod tests {
 
     #[test]
     fn builtin_hidden_by_default_shown_with_flag() {
-        let l = ledger(vec![alpha(10, 1, Verdict::Used), row(SourceId::BuiltIn, 99, 1, Verdict::Used)]);
+        let l = ledger(vec![
+            alpha(10, 1, Verdict::Used),
+            row(SourceId::BuiltIn, 99, 1, Verdict::Used),
+        ]);
         assert!(!summary(&l, &meta()).contains("Claude Code (built-in)"));
-        let with = ReportMeta { include_builtin: true, ..meta() };
+        let with = ReportMeta {
+            include_builtin: true,
+            ..meta()
+        };
         assert!(summary(&l, &with).contains("Claude Code (built-in)"));
     }
 
@@ -313,7 +362,10 @@ pub(crate) mod tests {
     #[test]
     fn empty_ledger_message() {
         let only_builtin = ledger(vec![row(SourceId::BuiltIn, 99, 1, Verdict::Used)]);
-        assert!(summary(&only_builtin, &meta()).contains("No plugin or MCP context found in this period."));
+        assert!(
+            summary(&only_builtin, &meta())
+                .contains("No plugin or MCP context found in this period.")
+        );
     }
 
     #[test]
@@ -321,19 +373,37 @@ pub(crate) mod tests {
         let mut r = alpha(200, 3, Verdict::Used);
         r.by_component = [(Component::Hooks, 50), (Component::Skills, 150)].into();
         r.items = vec![
-            ItemRow { component: Component::Skills, name: "alpha:idle".into(), permanent: 100, uses: 0 },
-            ItemRow { component: Component::Skills, name: "alpha:busy".into(), permanent: 50, uses: 3 },
+            ItemRow {
+                component: Component::Skills,
+                name: "alpha:idle".into(),
+                permanent: 100,
+                uses: 0,
+            },
+            ItemRow {
+                component: Component::Skills,
+                name: "alpha:busy".into(),
+                permanent: 50,
+                uses: 3,
+            },
         ];
         let l = ledger(vec![r.clone()]);
         let mut out = Vec::new();
-        TableReporter.detail(&l, &r, &meta(), &catalog(), &mut out).unwrap();
+        TableReporter
+            .detail(&l, &r, &meta(), &catalog(), &mut out)
+            .unwrap();
         let text = String::from_utf8(out).unwrap();
 
         assert!(text.starts_with("Period: last 30 days"));
         assert!(text.contains("By component:"));
-        let hooks = text.lines().find(|l| l.trim_start().starts_with("hooks")).unwrap();
+        let hooks = text
+            .lines()
+            .find(|l| l.trim_start().starts_with("hooks"))
+            .unwrap();
         assert!(hooks.contains("≈ 50") && hooks.contains("25%"), "{hooks:?}");
-        let skills = text.lines().find(|l| l.trim_start().starts_with("skills")).unwrap();
+        let skills = text
+            .lines()
+            .find(|l| l.trim_start().starts_with("skills"))
+            .unwrap();
         assert!(skills.contains("75%"), "{skills:?}");
         assert!(text.contains("Items:"));
         assert!(text.find("alpha:idle").unwrap() < text.find("alpha:busy").unwrap());

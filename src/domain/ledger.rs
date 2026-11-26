@@ -29,6 +29,7 @@ pub struct SourceRow {
     pub uses: u64,
     pub sessions_present: u64,
     pub hook_injections: u64,
+    pub hook_runs: u64,
     pub verdict: Verdict,
     pub by_component: BTreeMap<Component, u64>,
     pub items: Vec<ItemRow>,
@@ -51,12 +52,14 @@ struct Totals {
     uses: u64,
     sessions_present: u64,
     hook_injections: u64,
+    hook_runs: u64,
     by_component: BTreeMap<Component, u64>,
     items: BTreeMap<(Component, String), (u64, u64)>,
 }
 
-fn verdict(uses: u64, permanent: u64, hook_injections: u64, sessions_present: u64) -> Verdict {
-    if uses == 0 && hook_injections > 0 {
+/// A source whose hooks ran works without being invoked: its use cannot be measured.
+fn verdict(uses: u64, permanent: u64, hook_activity: u64, sessions_present: u64) -> Verdict {
+    if uses == 0 && hook_activity > 0 {
         Verdict::AlwaysOn
     } else if uses == 0 && permanent > 0 {
         Verdict::NeverUsed
@@ -84,7 +87,8 @@ pub fn build_ledger(sessions: &[Session]) -> Ledger {
         ledger.compaction_seen |= session.events.contains(&Event::Compaction);
 
         for (source, c) in cost.by_source {
-            if c.permanent == 0 && c.on_use == 0 && c.uses == 0 && c.hook_injections == 0 {
+            let idle = c.permanent == 0 && c.on_use == 0 && c.uses == 0;
+            if idle && c.hook_injections == 0 && c.hook_runs == 0 {
                 continue;
             }
             let t = totals.entry(source).or_default();
@@ -94,6 +98,7 @@ pub fn build_ledger(sessions: &[Session]) -> Ledger {
             t.on_use += c.on_use;
             t.uses += c.uses;
             t.hook_injections += c.hook_injections;
+            t.hook_runs += c.hook_runs;
             for (component, tokens) in c.by_component {
                 *t.by_component.entry(component).or_default() += tokens;
             }
@@ -119,23 +124,34 @@ pub fn build_ledger(sessions: &[Session]) -> Ledger {
                 })
                 .collect();
             items.sort_by(|a, b| {
-                a.uses.cmp(&b.uses).then(b.permanent.cmp(&a.permanent)).then(a.name.cmp(&b.name))
+                a.uses
+                    .cmp(&b.uses)
+                    .then(b.permanent.cmp(&a.permanent))
+                    .then(a.name.cmp(&b.name))
             });
             SourceRow {
                 footprint: t.footprint_sum / t.sessions_present,
-                verdict: verdict(t.uses, t.permanent, t.hook_injections, t.sessions_present),
+                verdict: verdict(
+                    t.uses,
+                    t.permanent,
+                    t.hook_injections + t.hook_runs,
+                    t.sessions_present,
+                ),
                 source,
                 permanent: t.permanent,
                 on_use: t.on_use,
                 uses: t.uses,
                 sessions_present: t.sessions_present,
                 hook_injections: t.hook_injections,
+                hook_runs: t.hook_runs,
                 by_component: t.by_component,
                 items,
             }
         })
         .collect();
-    ledger.rows.sort_by(|a, b| b.permanent.cmp(&a.permanent).then(a.source.cmp(&b.source)));
+    ledger
+        .rows
+        .sort_by(|a, b| b.permanent.cmp(&a.permanent).then(a.source.cmp(&b.source)));
     ledger
 }
 
@@ -149,7 +165,14 @@ mod tests {
     }
 
     fn set(source: SourceId, kind: ElementKind, name: &str, tokens: u64) -> Event {
-        Event::ElementSet { source, key: ElementKey { kind, name: name.into() }, tokens }
+        Event::ElementSet {
+            source,
+            key: ElementKey {
+                kind,
+                name: name.into(),
+            },
+            tokens,
+        }
     }
 
     fn skill(source: &str, name: &str, tokens: u64) -> Event {
@@ -166,11 +189,21 @@ mod tests {
     }
 
     fn used(source: &str, item: &str) -> Event {
-        Event::Use { source: plugin(source), component: Component::Skills, item: item.into() }
+        Event::Use {
+            source: plugin(source),
+            component: Component::Skills,
+            item: item.into(),
+        }
     }
 
     fn session(events: Vec<Event>) -> Session {
-        Session { id: "s".into(), cwd: "/w".into(), started_at_unix: 0, partial: false, events }
+        Session {
+            id: "s".into(),
+            cwd: "/w".into(),
+            started_at_unix: 0,
+            partial: false,
+            events,
+        }
     }
 
     fn requests(n: usize) -> Vec<Event> {
@@ -178,7 +211,11 @@ mod tests {
     }
 
     fn row<'a>(ledger: &'a Ledger, name: &str) -> &'a SourceRow {
-        ledger.rows.iter().find(|r| r.source == plugin(name)).expect("row")
+        ledger
+            .rows
+            .iter()
+            .find(|r| r.source == plugin(name))
+            .expect("row")
     }
 
     #[test]
@@ -208,9 +245,46 @@ mod tests {
     }
 
     #[test]
+    fn verdict_always_on_for_hooks_that_run_silently() {
+        let s = session(
+            [
+                vec![
+                    Event::HookRan {
+                        source: plugin("p"),
+                    },
+                    skill("p", "a", 100),
+                ],
+                requests(1),
+            ]
+            .concat(),
+        );
+        let ledger = build_ledger(&[s]);
+        assert_eq!(row(&ledger, "p").verdict, Verdict::AlwaysOn);
+        assert_eq!(row(&ledger, "p").hook_runs, 1);
+    }
+
+    #[test]
+    fn source_with_only_silent_hooks_is_present() {
+        let s = session(
+            [
+                vec![Event::HookRan {
+                    source: plugin("p"),
+                }],
+                requests(1),
+            ]
+            .concat(),
+        );
+        assert_eq!(row(&build_ledger(&[s]), "p").sessions_present, 1);
+    }
+
+    #[test]
     fn verdict_never_used() {
         let s = session(
-            [vec![set(plugin("p"), ElementKind::McpToolName, "t", 5)], requests(1)].concat(),
+            [
+                vec![set(plugin("p"), ElementKind::McpToolName, "t", 5)],
+                requests(1),
+            ]
+            .concat(),
         );
         assert_eq!(row(&build_ledger(&[s]), "p").verdict, Verdict::NeverUsed);
     }
@@ -221,7 +295,10 @@ mod tests {
             .map(|_| session([vec![skill("p", "a", 100)], requests(1)].concat()))
             .collect();
         sessions[0].events.push(used("p", "a"));
-        assert_eq!(row(&build_ledger(&sessions), "p").verdict, Verdict::RarelyUsed);
+        assert_eq!(
+            row(&build_ledger(&sessions), "p").verdict,
+            Verdict::RarelyUsed
+        );
 
         sessions.pop();
         assert_eq!(row(&build_ledger(&sessions), "p").verdict, Verdict::Used);
@@ -230,10 +307,21 @@ mod tests {
     #[test]
     fn rows_sorted_by_permanent_desc() {
         let s = session(
-            [vec![skill("small", "a", 10), skill("big", "b", 100), skill("mid", "c", 50)], requests(1)]
-                .concat(),
+            [
+                vec![
+                    skill("small", "a", 10),
+                    skill("big", "b", 100),
+                    skill("mid", "c", 50),
+                ],
+                requests(1),
+            ]
+            .concat(),
         );
-        let names: Vec<_> = build_ledger(&[s]).rows.into_iter().map(|r| r.source).collect();
+        let names: Vec<_> = build_ledger(&[s])
+            .rows
+            .into_iter()
+            .map(|r| r.source)
+            .collect();
         assert_eq!(names, vec![plugin("big"), plugin("mid"), plugin("small")]);
     }
 
@@ -241,14 +329,22 @@ mod tests {
     fn items_never_used_first() {
         let s = session(
             [
-                vec![skill("p", "busy", 10), skill("p", "idle-small", 5), skill("p", "idle-big", 50)],
+                vec![
+                    skill("p", "busy", 10),
+                    skill("p", "idle-small", 5),
+                    skill("p", "idle-big", 50),
+                ],
                 requests(1),
                 vec![used("p", "busy")],
             ]
             .concat(),
         );
         let ledger = build_ledger(&[s]);
-        let names: Vec<_> = row(&ledger, "p").items.iter().map(|i| i.name.as_str()).collect();
+        let names: Vec<_> = row(&ledger, "p")
+            .items
+            .iter()
+            .map(|i| i.name.as_str())
+            .collect();
         assert_eq!(names, vec!["idle-big", "idle-small", "busy"]);
     }
 
